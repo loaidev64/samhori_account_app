@@ -1,45 +1,43 @@
 # AGENTS.md — samhori_account_app
 
+## Workflow
+- Every fix/feature gets its own branch. Merge to `main` only after confirmed.
+
 ## Commands
-- **Get dependencies:** `flutter pub get`
-- **Run:** `flutter run`
-- **Test all:** `flutter test`
-- **Test single file:** `flutter test test/some_test.dart`
-- **Lint:** `flutter analyze`
-- **Build APK:** `flutter build apk`
-- **Build web:** `flutter build web`
+- `flutter pub get` — deps
+- `flutter run` — run
+- `flutter test` — all tests
+- `flutter test test/some_test.dart` — single file
+- `flutter analyze` — lint
+- `flutter build apk` — APK
+- `flutter build web` — web
 
 ## Architecture
-- **State management:** GetX (get 4.7.3)
-- **Local DB:** sqflite (2.4.2+1) with path
-- **Pattern:** Clean architecture, feature-based folder structure
-- **Targets:** android, ios, linux, macos, web, windows
+- **State:** GetX (4.7.3). All controllers eagerly instantiated via `Get.put()` in `main()` before `runApp()`. Bindings (`lib/*/bindings/`) are mostly empty pass-throughs.
+- **DB:** sqflite (`samhori_accounts.db`, version 15). `getDatabasesPath()` from sqflite for path. All DB access through repositories in `lib/*/repositories/`.
+- **Pattern:** Clean architecture, feature-based under `lib/<feature>/` with `controllers/`, `models/`, `repositories/`, `views/`, `bindings/`.
+- **Targets:** android, ios, linux, macos, web, windows.
 
-Each feature gets its own directory under `lib/<feature>/` with:
-- `controllers/` — GetX controllers (business logic, state)
-- `models/` — data classes, DTOs
-- `repositories/` — data access (sqflite calls live here)
-- `views/` — pages, widgets
-- `bindings/` — GetX dependency injection bindings
+## Features & Routes
+| Route | View | Binding |
+|---|---|---|
+| `/` | HomeView | — |
+| `/customers` | CustomerListView | CustomerBinding |
+| `/materials` | MaterialListView | MaterialBinding |
+| `/sellers` | SellerListView | SellerBinding |
+| `/general-costs` | GeneralCostsListView | — |
+| `/monthly-stats` | MonthlyStatsView | MonthlyStatsBinding |
 
-## Database
-- sqflite requires platform initialization before use — call `WidgetsFlutterBinding.ensureInitialized()` before opening DB.
-- Use `path_provider` if you need the app documents directory for DB path (not yet installed).
-- All DB operations go through repositories; controllers never touch sqflite directly.
+## Localization & Currency
+- Full Arabic UI. RTL layout (`TextDirection.rtl`).
+- Theme: Material 3, teal seed, `GetMaterialApp`.
+- Prices in USD (`$`), stored as `REAL` in DB.
 
-## Routing
-- Use `GetMaterialApp` instead of `MaterialApp` at root (main.dart) for GetX routing.
-- Define routes via `GetPage` in GetX.
-
-## Localization
-- The full app UI is in Arabic.
-- Set `locale: Locale('ar')` and `fallbackLocale: Locale('ar')` on `GetMaterialApp`.
-- Use `Directionality` / `textDirection: TextDirection.rtl` for RTL layout.
-
-## Currency
-- All prices are displayed in USD (`$`).
-- Price and first_payment fields are stored as `REAL` in the database.
+## Telegram Service
+- Hardcoded bot token & 2 chat IDs in `lib/core/services/telegram_service.dart`.
+- Uses `sendOrStore()` — if send fails, queues message in DB (`pending_telegram_messages`).
+- `flushPendingMessages()` runs automatically on app resume via `WidgetsBindingObserver` in `SamhoriApp`.
 
 ## Testing
-- Widget tests use `flutter_test` (flutter_test SDK package).
-- Use `Get.testMode = true` in test setup to avoid GetX runtime issues.
+- `Get.testMode = true` in test setup to avoid GetX runtime issues.
+- `flutter_test` SDK package.
