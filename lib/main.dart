@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+import 'package:samhori_account_app/backup/controllers/backup_controller.dart';
+import 'package:samhori_account_app/backup/services/notification_service.dart';
 import 'package:samhori_account_app/core/services/database_service.dart';
 import 'package:samhori_account_app/core/services/telegram_service.dart';
 import 'package:samhori_account_app/customers/bindings/customer_binding.dart';
@@ -27,6 +31,8 @@ import 'home/views/home_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  tz_data.initializeTimeZones();
+  tz.setLocalLocation(tz.getLocation('Asia/Riyadh'));
   await DatabaseService.database;
   Get.put(AttachmentController());
   Get.put(CustomerController());
@@ -41,6 +47,7 @@ void main() async {
   Get.put(TelegramService());
   Get.put(GeneralCostsController());
   Get.put(MonthlyStatsController());
+  Get.put(BackupController());
   runApp(const SamhoriApp());
 }
 
@@ -56,6 +63,12 @@ class _SamhoriAppState extends State<SamhoriApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _initNotifications();
+  }
+
+  Future<void> _initNotifications() async {
+    await NotificationService.initialize();
+    await NotificationService.scheduleDailyBackupReminder();
   }
 
   @override
@@ -75,6 +88,7 @@ class _SamhoriAppState extends State<SamhoriApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return GetMaterialApp(
       title: 'حسابات السمهوري',
+      navigatorKey: NotificationService.navigatorKey,
       locale: const Locale('ar'),
       fallbackLocale: const Locale('ar'),
       textDirection: TextDirection.rtl,

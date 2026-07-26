@@ -14,7 +14,7 @@ class Service {
     required this.name,
     this.description,
     this.price,
-    required this.firstPayment,
+    this.firstPayment = 0,
     this.percentage = 40,
     required this.createdAt,
   });

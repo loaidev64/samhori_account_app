@@ -24,11 +24,10 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
   late Service _currentItem;
   late TextEditingController _nameController;
   late TextEditingController _descController;
-  late TextEditingController _priceController;
-  late TextEditingController _firstPaymentController;
   late TextEditingController _percentageController;
   late final PaymentController _payController;
   late final ServiceCostController _costController;
+  final _editFormKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -44,12 +43,6 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
   void _initControllers() {
     _nameController = TextEditingController(text: _currentItem.name);
     _descController = TextEditingController(text: _currentItem.description ?? '');
-    _priceController = TextEditingController(
-      text: _currentItem.price?.toStringAsFixed(2) ?? '',
-    );
-    _firstPaymentController = TextEditingController(
-      text: _currentItem.firstPayment.toStringAsFixed(2),
-    );
     _percentageController = TextEditingController(
       text: _currentItem.percentage.toStringAsFixed(0),
     );
@@ -59,8 +52,6 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
   void dispose() {
     _nameController.dispose();
     _descController.dispose();
-    _priceController.dispose();
-    _firstPaymentController.dispose();
     _percentageController.dispose();
     super.dispose();
   }
@@ -97,7 +88,7 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
               final effectivePrice = _costController.totalCosts.value *
                   (1 + _currentItem.percentage / 100);
               final totalPaid =
-                  _currentItem.firstPayment + _payController.totalPaid.value;
+                  _payController.totalPaid.value;
               final remaining = effectivePrice - totalPaid;
               return BottomAppBar(
                 color: Theme.of(context).colorScheme.primaryContainer,
@@ -157,8 +148,6 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
                   100;
               return _detailRow('المربح', '\$${margin.toStringAsFixed(2)}');
             }),
-            const SizedBox(height: 16),
-            _detailRow('الدفعة الأولى', '\$${_currentItem.firstPayment}'),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 8),
@@ -262,7 +251,11 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
                   final cost = costs[index];
                   return _CostCard(
                     cost: cost,
-                    onDelete: () => _costController.deleteCost(cost.id!),
+                    onDelete: () {
+                      _costController.deleteCost(cost.id!).then((_) {
+                        if (mounted) _autoUpdatePrice();
+                      });
+                    },
                   );
                 },
               );
@@ -293,21 +286,31 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
 
   void _showAddPaymentDialog() {
     final amountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('إضافة دفعة جديدة'),
-          content: TextField(
-            controller: amountController,
-            decoration: const InputDecoration(
-              labelText: 'المبلغ',
-              border: OutlineInputBorder(),
-              prefixText: '\$ ',
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: amountController,
+              decoration: const InputDecoration(
+                labelText: 'المبلغ',
+                border: OutlineInputBorder(),
+                prefixText: '\$ ',
+              ),
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'الرجاء إدخال المبلغ';
+                final val = double.tryParse(v.trim());
+                if (val == null || val <= 0) return 'الرجاء إدخال مبلغ صحيح';
+                return null;
+              },
             ),
-            keyboardType: TextInputType.number,
-            autofocus: true,
           ),
           actions: [
             TextButton(
@@ -316,14 +319,13 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
             ),
             FilledButton(
               onPressed: () {
-                final amount = double.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0) return;
+                if (!formKey.currentState!.validate()) return;
+                final amount = double.tryParse(amountController.text.trim())!;
                 final effectivePrice = _costController.totalCosts.value *
                     (1 + _currentItem.percentage / 100);
                 _payController.addPayment(
                   amount,
                   servicePrice: effectivePrice,
-                  firstPayment: _currentItem.firstPayment,
                 );
                 Get.back();
               },
@@ -340,6 +342,7 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
     final qtyController = TextEditingController();
     final priceController = TextEditingController();
     final sellerController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
     int? selectedMaterialId;
     int? selectedSellerId;
 
@@ -349,89 +352,111 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
         child: AlertDialog(
           title: const Text('إضافة تكلفة'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TypeAheadField<MaterialItem>(
-                  controller: materialController,
-                  builder: (context, controller, focusNode) {
-                    return TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        labelText: 'المادة',
-                        border: OutlineInputBorder(),
-                      ),
-                      autofocus: true,
-                    );
-                  },
-                  suggestionsCallback: (pattern) async {
-                    return _costController.allMaterials
-                        .where((m) => m.name.contains(pattern))
-                        .toList();
-                  },
-                  itemBuilder: (context, material) {
-                    return ListTile(
-                      title: Text(material.name),
-                      subtitle: Text(
-                          '\$${material.price.toStringAsFixed(2)}'),
-                    );
-                  },
-                  onSelected: (material) {
-                    materialController.text = material.name;
-                    selectedMaterialId = material.id;
-                    priceController.text =
-                        material.price.toStringAsFixed(2);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: qtyController,
-                  decoration: const InputDecoration(
-                    labelText: 'الكمية (اختياري)',
-                    border: OutlineInputBorder(),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TypeAheadField<MaterialItem>(
+                    controller: materialController,
+                    builder: (context, controller, focusNode) {
+                      return TextFormField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: const InputDecoration(
+                          labelText: 'المادة',
+                          border: OutlineInputBorder(),
+                        ),
+                        autofocus: true,
+                        onChanged: (_) => selectedMaterialId = null,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'الرجاء اختيار مادة';
+                          if (selectedMaterialId == null) return 'الرجاء اختيار مادة من القائمة';
+                          return null;
+                        },
+                      );
+                    },
+                    suggestionsCallback: (pattern) async {
+                      return _costController.allMaterials
+                          .where((m) => m.name.contains(pattern))
+                          .toList();
+                    },
+                    itemBuilder: (context, material) {
+                      return ListTile(
+                        title: Text(material.name),
+                        subtitle: Text(
+                            '\$${material.price.toStringAsFixed(2)}'),
+                      );
+                    },
+                    onSelected: (material) {
+                      materialController.text = material.name;
+                      selectedMaterialId = material.id;
+                      priceController.text =
+                          material.price.toStringAsFixed(2);
+                    },
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priceController,
-                  decoration: const InputDecoration(
-                    labelText: 'السعر (اختياري عند تحديد الكمية)',
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: qtyController,
+                    decoration: const InputDecoration(
+                      labelText: 'الكمية (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => formKey.currentState?.validate(),
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: 12),
-                TypeAheadField<Seller>(
-                  controller: sellerController,
-                  builder: (context, controller, focusNode) {
-                    return TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        labelText: 'البائع (اختياري)',
-                        border: OutlineInputBorder(),
-                      ),
-                    );
-                  },
-                  suggestionsCallback: (pattern) async {
-                    return _costController.allSellers
-                        .where((s) => s.name.contains(pattern))
-                        .toList();
-                  },
-                  itemBuilder: (context, seller) {
-                    return ListTile(
-                      title: Text(seller.name),
-                    );
-                  },
-                  onSelected: (seller) {
-                    sellerController.text = seller.name;
-                    selectedSellerId = seller.id;
-                  },
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: priceController,
+                    decoration: const InputDecoration(
+                      labelText: 'السعر (اختياري عند تحديد الكمية)',
+                      border: OutlineInputBorder(),
+                      prefixText: '\$ ',
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      final qtyText = qtyController.text.trim();
+                      if (qtyText.isEmpty) {
+                        if (v == null || v.trim().isEmpty) return 'الرجاء إدخال السعر أو الكمية';
+                        final val = double.tryParse(v.trim());
+                        if (val == null || val <= 0) return 'الرجاء إدخال سعر صحيح';
+                      } else if (v != null && v.trim().isNotEmpty) {
+                        final val = double.tryParse(v.trim());
+                        if (val == null || val <= 0) return 'الرجاء إدخال سعر صحيح';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TypeAheadField<Seller>(
+                    controller: sellerController,
+                    builder: (context, controller, focusNode) {
+                      return TextFormField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: const InputDecoration(
+                          labelText: 'البائع (اختياري)',
+                          border: OutlineInputBorder(),
+                        ),
+                      );
+                    },
+                    suggestionsCallback: (pattern) async {
+                      return _costController.allSellers
+                          .where((s) => s.name.contains(pattern))
+                          .toList();
+                    },
+                    itemBuilder: (context, seller) {
+                      return ListTile(
+                        title: Text(seller.name),
+                      );
+                    },
+                    onSelected: (seller) {
+                      sellerController.text = seller.name;
+                      selectedSellerId = seller.id;
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -440,21 +465,24 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed: () {
-                if (selectedMaterialId == null) return;
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
                 final qtyText = qtyController.text.trim();
                 final priceText = priceController.text.trim();
                 final quantity =
                     qtyText.isNotEmpty ? int.tryParse(qtyText) : null;
                 final price =
                     priceText.isNotEmpty ? double.tryParse(priceText) : null;
-                if (quantity == null && (price == null || price <= 0)) return;
-                _costController.addCost(
-                  selectedMaterialId,
+                final success = await _costController.addCost(
+                  selectedMaterialId!,
                   quantity,
                   price,
                   selectedSellerId,
                 );
+                if (success) {
+                  await _autoUpdatePrice();
+                }
+                if (!mounted) return;
                 Get.back();
               },
               child: const Text('إضافة'),
@@ -466,61 +494,52 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
   }
 
   Widget _buildEditForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: 'الاسم',
-            border: OutlineInputBorder(),
+    return Form(
+      key: _editFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'الاسم',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _descController,
-          decoration: const InputDecoration(
-            labelText: 'الوصف',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _descController,
+            decoration: const InputDecoration(
+              labelText: 'الوصف',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _priceController,
-          decoration: const InputDecoration(
-            labelText: 'السعر (اختياري)',
-            border: OutlineInputBorder(),
-            prefixText: '\$ ',
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _percentageController,
+            decoration: const InputDecoration(
+              labelText: 'نسبة الربح (%)',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'الرجاء إدخال النسبة';
+              final val = double.tryParse(v.trim());
+              if (val == null || val < 0 || val > 100) return 'الرجاء إدخال نسبة صحيحة (0-100)';
+              return null;
+            },
           ),
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _firstPaymentController,
-          decoration: const InputDecoration(
-            labelText: 'الدفعة الأولى',
-            border: OutlineInputBorder(),
-            prefixText: '\$ ',
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _saveEdit(context),
+            icon: const Icon(Icons.save),
+            label: const Text('حفظ التعديلات'),
           ),
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _percentageController,
-          decoration: const InputDecoration(
-            labelText: 'نسبة الربح (%)',
-            border: OutlineInputBorder(),
-          ),
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: () => _saveEdit(context),
-          icon: const Icon(Icons.save),
-          label: const Text('حفظ التعديلات'),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -530,10 +549,6 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
       if (_isEditing) {
         _nameController.text = _currentItem.name;
         _descController.text = _currentItem.description ?? '';
-        _priceController.text =
-            _currentItem.price?.toStringAsFixed(2) ?? '';
-        _firstPaymentController.text =
-            _currentItem.firstPayment.toStringAsFixed(2);
         _percentageController.text =
             _currentItem.percentage.toStringAsFixed(0);
       }
@@ -541,22 +556,16 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
   }
 
   Future<void> _saveEdit(BuildContext context) async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
+    if (!_editFormKey.currentState!.validate()) return;
 
+    final name = _nameController.text.trim();
     final desc = _descController.text.trim();
-    final price = double.tryParse(_priceController.text.trim());
-    final firstPayment =
-        double.tryParse(_firstPaymentController.text.trim());
     final percentage =
         double.tryParse(_percentageController.text.trim());
-    if (firstPayment == null) return;
 
     final updated = _currentItem.copyWith(
       name: name,
       description: desc.isNotEmpty ? desc : null,
-      price: price,
-      firstPayment: firstPayment,
       percentage: percentage ?? 40,
     );
 
@@ -567,6 +576,20 @@ class _ServiceDetailViewState extends State<ServiceDetailView> {
     setState(() {
       _currentItem = updated;
       _isEditing = false;
+    });
+    await _autoUpdatePrice();
+  }
+
+  Future<void> _autoUpdatePrice() async {
+    final totalCosts = _costController.totalCosts.value;
+    if (totalCosts <= 0) return;
+    final effectivePrice = totalCosts * (1 + _currentItem.percentage / 100);
+    final updated = _currentItem.copyWith(price: effectivePrice);
+    final serviceController = Get.find<ServiceController>();
+    await serviceController.updateService(updated);
+    if (!mounted) return;
+    setState(() {
+      _currentItem = updated;
     });
   }
 
@@ -724,41 +747,64 @@ class _PaymentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        title: Text(
-          '\$${payment.amount.toStringAsFixed(2)}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(_formatDate(payment.createdAt)),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.red),
-          onPressed: () {
-            Get.dialog(
-              Directionality(
-                textDirection: TextDirection.rtl,
-                child: AlertDialog(
-                  title: const Text('تأكيد الحذف'),
-                  content: const Text('هل تريد حذف هذه الدفعة؟'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Get.back(),
-                      child: const Text('إلغاء'),
-                    ),
-                    FilledButton(
-                      onPressed: () {
-                        onDelete();
-                        Get.back();
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red,
-                      ),
-                      child: const Text('حذف'),
-                    ),
-                  ],
+        title: Row(
+          children: [
+            Text(
+              '\$${payment.amount.toStringAsFixed(2)}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            if (payment.isFirstPayment) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'الدفعة الأولى',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
-            );
-          },
+            ],
+          ],
         ),
+        subtitle: Text(_formatDate(payment.createdAt)),
+        trailing: payment.isFirstPayment
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                onPressed: () {
+                  Get.dialog(
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: AlertDialog(
+                        title: const Text('تأكيد الحذف'),
+                        content: const Text('هل تريد حذف هذه الدفعة؟'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Get.back(),
+                            child: const Text('إلغاء'),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              onDelete();
+                              Get.back();
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.red,
+                            ),
+                            child: const Text('حذف'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

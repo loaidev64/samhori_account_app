@@ -101,6 +101,7 @@ class GeneralCostsListView extends StatelessWidget {
     final nameController = TextEditingController();
     final notesController = TextEditingController();
     final costController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
@@ -108,56 +109,67 @@ class GeneralCostsListView extends StatelessWidget {
         child: AlertDialog(
           title: const Text('إضافة مصروف جديد'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TypeAheadField<String>(
-                  controller: nameController,
-                  builder: (context, controller, focusNode) {
-                    return TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      decoration: const InputDecoration(
-                        labelText: 'الاسم',
-                        border: OutlineInputBorder(),
-                      ),
-                      autofocus: true,
-                    );
-                  },
-                  suggestionsCallback: (pattern) async {
-                    return controller.distinctNames
-                        .where((n) => n.contains(pattern))
-                        .toList();
-                  },
-                  itemBuilder: (context, name) {
-                    return ListTile(
-                      title: Text(name),
-                    );
-                  },
-                  onSelected: (name) {
-                    nameController.text = name;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notesController,
-                  decoration: const InputDecoration(
-                    labelText: 'ملاحظات (اختياري)',
-                    border: OutlineInputBorder(),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TypeAheadField<String>(
+                    controller: nameController,
+                    builder: (context, controller, focusNode) {
+                      return TextFormField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        decoration: const InputDecoration(
+                          labelText: 'الاسم',
+                          border: OutlineInputBorder(),
+                        ),
+                        autofocus: true,
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
+                      );
+                    },
+                    suggestionsCallback: (pattern) async {
+                      return controller.distinctNames
+                          .where((n) => n.contains(pattern))
+                          .toList();
+                    },
+                    itemBuilder: (context, name) {
+                      return ListTile(
+                        title: Text(name),
+                      );
+                    },
+                    onSelected: (name) {
+                      nameController.text = name;
+                    },
                   ),
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: costController,
-                  decoration: const InputDecoration(
-                    labelText: 'التكلفة',
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: notesController,
+                    decoration: const InputDecoration(
+                      labelText: 'ملاحظات (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: costController,
+                    decoration: const InputDecoration(
+                      labelText: 'التكلفة',
+                      border: OutlineInputBorder(),
+                      prefixText: '\$ ',
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'الرجاء إدخال التكلفة';
+                      final val = double.tryParse(v.trim());
+                      if (val == null || val <= 0) return 'الرجاء إدخال قيمة صحيحة';
+                      return null;
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -167,9 +179,9 @@ class GeneralCostsListView extends StatelessWidget {
             ),
             FilledButton(
               onPressed: () {
+                if (!formKey.currentState!.validate()) return;
                 final name = nameController.text.trim();
-                final cost = double.tryParse(costController.text.trim());
-                if (name.isEmpty || cost == null) return;
+                final cost = double.tryParse(costController.text.trim())!;
                 final notes = notesController.text.trim();
                 controller.addCost(
                   GeneralCost(

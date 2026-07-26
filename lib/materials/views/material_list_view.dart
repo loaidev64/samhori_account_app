@@ -100,6 +100,7 @@ class MaterialListView extends StatelessWidget {
     final nameController = TextEditingController();
     final descController = TextEditingController();
     final priceController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
@@ -107,35 +108,46 @@ class MaterialListView extends StatelessWidget {
         child: AlertDialog(
           title: const Text('إضافة بضاعة جديدة'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'الاسم',
-                    border: OutlineInputBorder(),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'الاسم',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descController,
-                  decoration: const InputDecoration(
-                    labelText: 'الوصف (اختياري)',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: descController,
+                    decoration: const InputDecoration(
+                      labelText: 'الوصف (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
                   ),
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priceController,
-                  decoration: const InputDecoration(
-                    labelText: 'السعر',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: priceController,
+                    decoration: const InputDecoration(
+                      labelText: 'السعر',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'الرجاء إدخال السعر';
+                      final val = double.tryParse(v.trim());
+                      if (val == null || val <= 0) return 'الرجاء إدخال سعر صحيح';
+                      return null;
+                    },
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -145,9 +157,9 @@ class MaterialListView extends StatelessWidget {
             ),
             FilledButton(
               onPressed: () {
+                if (!formKey.currentState!.validate()) return;
                 final name = nameController.text.trim();
-                final price = double.tryParse(priceController.text.trim());
-                if (name.isEmpty || price == null) return;
+                final price = double.tryParse(priceController.text.trim())!;
                 final desc = descController.text.trim();
                 controller.addMaterial(
                   MaterialItem(

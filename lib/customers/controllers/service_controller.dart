@@ -1,9 +1,12 @@
 import 'package:get/get.dart';
+import 'package:samhori_account_app/customers/models/payment.dart';
 import 'package:samhori_account_app/customers/models/service.dart';
+import 'package:samhori_account_app/customers/repositories/payment_repository.dart';
 import 'package:samhori_account_app/customers/repositories/service_repository.dart';
 
 class ServiceController extends GetxController {
   final ServiceRepository _repository = ServiceRepository();
+  final PaymentRepository _paymentRepository = PaymentRepository();
   final services = <Service>[].obs;
   final isLoading = false.obs;
 
@@ -24,9 +27,18 @@ class ServiceController extends GetxController {
     }
   }
 
-  Future<void> addService(Service service) async {
-    await _repository.insert(service);
+  Future<int> addService(Service service, {double? firstPayment}) async {
+    final id = await _repository.insert(service);
+    if (firstPayment != null && firstPayment > 0) {
+      await _paymentRepository.insert(Payment(
+        serviceId: id,
+        amount: firstPayment,
+        isFirstPayment: true,
+        createdAt: DateTime.now(),
+      ));
+    }
     await loadServices();
+    return id;
   }
 
   Future<void> updateService(Service service) async {

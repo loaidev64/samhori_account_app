@@ -17,6 +17,7 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
   late TextEditingController _nameController;
   late TextEditingController _descController;
   late TextEditingController _priceController;
+  final _editFormKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -82,41 +83,52 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
   }
 
   Widget _buildEditForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: 'الاسم',
-            border: OutlineInputBorder(),
+    return Form(
+      key: _editFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'الاسم',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _descController,
-          decoration: const InputDecoration(
-            labelText: 'الوصف (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _descController,
+            decoration: const InputDecoration(
+              labelText: 'الوصف (اختياري)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _priceController,
-          decoration: const InputDecoration(
-            labelText: 'السعر',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _priceController,
+            decoration: const InputDecoration(
+              labelText: 'السعر',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'الرجاء إدخال السعر';
+              final val = double.tryParse(v.trim());
+              if (val == null || val <= 0) return 'الرجاء إدخال سعر صحيح';
+              return null;
+            },
           ),
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: () => _saveEdit(context),
-          icon: const Icon(Icons.save),
-          label: const Text('حفظ التعديلات'),
-        ),
-      ],
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _saveEdit(context),
+            icon: const Icon(Icons.save),
+            label: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -132,10 +144,10 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
   }
 
   Future<void> _saveEdit(BuildContext context) async {
-    final name = _nameController.text.trim();
-    final price = double.tryParse(_priceController.text.trim());
-    if (name.isEmpty || price == null) return;
+    if (!_editFormKey.currentState!.validate()) return;
 
+    final name = _nameController.text.trim();
+    final price = double.tryParse(_priceController.text.trim())!;
     final desc = _descController.text.trim();
     final updated = _currentItem.copyWith(
       name: name,

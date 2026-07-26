@@ -170,21 +170,31 @@ class _SellerCustomerDetailViewState extends State<SellerCustomerDetailView> {
 
   void _showAddPaymentDialog() {
     final amountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('إضافة دفعة جديدة'),
-          content: TextField(
-            controller: amountController,
-            decoration: const InputDecoration(
-              labelText: 'المبلغ',
-              border: OutlineInputBorder(),
-              prefixText: '\$ ',
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: amountController,
+              decoration: const InputDecoration(
+                labelText: 'المبلغ',
+                border: OutlineInputBorder(),
+                prefixText: '\$ ',
+              ),
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'الرجاء إدخال المبلغ';
+                final val = double.tryParse(v.trim());
+                if (val == null || val <= 0) return 'الرجاء إدخال مبلغ صحيح';
+                return null;
+              },
             ),
-            keyboardType: TextInputType.number,
-            autofocus: true,
           ),
           actions: [
             TextButton(
@@ -193,8 +203,8 @@ class _SellerCustomerDetailViewState extends State<SellerCustomerDetailView> {
             ),
             FilledButton(
               onPressed: () {
-                final amount = double.tryParse(amountController.text.trim());
-                if (amount == null || amount <= 0) return;
+                if (!formKey.currentState!.validate()) return;
+                final amount = double.tryParse(amountController.text.trim())!;
                 _controller.addPayment(amount);
                 Get.back();
               },

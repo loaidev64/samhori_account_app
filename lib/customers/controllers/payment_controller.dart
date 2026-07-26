@@ -30,13 +30,12 @@ class PaymentController extends GetxController {
   Future<bool> addPayment(
     double amount, {
     required double servicePrice,
-    required double firstPayment,
   }) async {
-    final newTotal = firstPayment + totalPaid.value + amount;
+    final newTotal = totalPaid.value + amount;
     if (newTotal > servicePrice) {
       Get.snackbar(
         'خطأ',
-        'المبلغ الإجمالي يتجاوز سعر الخدمة. المتبقي: \$${(servicePrice - firstPayment - totalPaid.value).toStringAsFixed(2)}',
+        'المبلغ الإجمالي يتجاوز سعر الخدمة. المتبقي: \$${(servicePrice - totalPaid.value).toStringAsFixed(2)}',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Get.context?.theme.colorScheme.error,
         colorText: Get.context?.theme.colorScheme.onError,

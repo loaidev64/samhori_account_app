@@ -95,6 +95,7 @@ class SellerListView extends StatelessWidget {
     final nameController = TextEditingController();
     final addressController = TextEditingController();
     final notesController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
@@ -102,34 +103,39 @@ class SellerListView extends StatelessWidget {
         child: AlertDialog(
           title: const Text('إضافة بائع جديد'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'الاسم',
-                    border: OutlineInputBorder(),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'الاسم',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: addressController,
-                  decoration: const InputDecoration(
-                    labelText: 'العنوان (اختياري)',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: addressController,
+                    decoration: const InputDecoration(
+                      labelText: 'العنوان (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notesController,
-                  decoration: const InputDecoration(
-                    labelText: 'ملاحظات (اختياري)',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: notesController,
+                    decoration: const InputDecoration(
+                      labelText: 'ملاحظات (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
                   ),
-                  maxLines: 3,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -139,8 +145,8 @@ class SellerListView extends StatelessWidget {
             ),
             FilledButton(
               onPressed: () {
+                if (!formKey.currentState!.validate()) return;
                 final name = nameController.text.trim();
-                if (name.isEmpty) return;
                 final address = addressController.text.trim();
                 final notes = notesController.text.trim();
                 controller.addSeller(

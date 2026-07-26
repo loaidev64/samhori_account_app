@@ -17,6 +17,7 @@ class _GeneralCostsDetailViewState extends State<GeneralCostsDetailView> {
   late TextEditingController _nameController;
   late TextEditingController _notesController;
   late TextEditingController _costController;
+  final _editFormKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -84,42 +85,53 @@ class _GeneralCostsDetailViewState extends State<GeneralCostsDetailView> {
   }
 
   Widget _buildEditForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: 'الاسم',
-            border: OutlineInputBorder(),
+    return Form(
+      key: _editFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'الاسم',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _notesController,
-          decoration: const InputDecoration(
-            labelText: 'ملاحظات (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _notesController,
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات (اختياري)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _costController,
-          decoration: const InputDecoration(
-            labelText: 'التكلفة',
-            border: OutlineInputBorder(),
-            prefixText: '\$ ',
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _costController,
+            decoration: const InputDecoration(
+              labelText: 'التكلفة',
+              border: OutlineInputBorder(),
+              prefixText: '\$ ',
+            ),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'الرجاء إدخال التكلفة';
+              final val = double.tryParse(v.trim());
+              if (val == null || val <= 0) return 'الرجاء إدخال قيمة صحيحة';
+              return null;
+            },
           ),
-          keyboardType: TextInputType.number,
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: () => _saveEdit(context),
-          icon: const Icon(Icons.save),
-          label: const Text('حفظ التعديلات'),
-        ),
-      ],
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _saveEdit(context),
+            icon: const Icon(Icons.save),
+            label: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -135,10 +147,10 @@ class _GeneralCostsDetailViewState extends State<GeneralCostsDetailView> {
   }
 
   Future<void> _saveEdit(BuildContext context) async {
-    final name = _nameController.text.trim();
-    final cost = double.tryParse(_costController.text.trim());
-    if (name.isEmpty || cost == null) return;
+    if (!_editFormKey.currentState!.validate()) return;
 
+    final name = _nameController.text.trim();
+    final cost = double.tryParse(_costController.text.trim())!;
     final notes = _notesController.text.trim();
     final updated = _currentItem.copyWith(
       name: name,

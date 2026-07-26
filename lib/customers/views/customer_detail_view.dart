@@ -27,6 +27,7 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
   late TextEditingController _notesController;
   late final AttachmentController _attachmentController;
   late final ServiceController _serviceController;
+  final _editFormKey = GlobalKey<FormState>();
 
   @override
   void initState() {
@@ -268,9 +269,9 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
   void _showAddServiceDialog() {
     final nameController = TextEditingController();
     final descController = TextEditingController();
-    final priceController = TextEditingController();
     final paymentController = TextEditingController();
     final percentageController = TextEditingController(text: '40');
+    final formKey = GlobalKey<FormState>();
 
     Get.dialog(
       Directionality(
@@ -278,55 +279,62 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
         child: AlertDialog(
           title: const Text('إضافة خدمة جديدة'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'الاسم',
-                    border: OutlineInputBorder(),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'الاسم',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descController,
-                  decoration: const InputDecoration(
-                    labelText: 'الوصف',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: descController,
+                    decoration: const InputDecoration(
+                      labelText: 'الوصف',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
                   ),
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: priceController,
-                  decoration: const InputDecoration(
-                    labelText: 'السعر (اختياري - يحسب تلقائياً من التكاليف)',
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: paymentController,
+                    decoration: const InputDecoration(
+                      labelText: 'الدفعة الأولى',
+                      border: OutlineInputBorder(),
+                      prefixText: '\$ ',
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'الرجاء إدخال الدفعة الأولى';
+                      final val = double.tryParse(v.trim());
+                      if (val == null || val <= 0) return 'الرجاء إدخال قيمة صحيحة';
+                      return null;
+                    },
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: paymentController,
-                  decoration: const InputDecoration(
-                    labelText: 'الدفعة الأولى',
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: percentageController,
+                    decoration: const InputDecoration(
+                      labelText: 'نسبة الربح (%)',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'الرجاء إدخال النسبة';
+                      final val = double.tryParse(v.trim());
+                      if (val == null || val < 0 || val > 100) return 'الرجاء إدخال نسبة صحيحة (0-100)';
+                      return null;
+                    },
                   ),
-                  keyboardType: TextInputType.number,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: percentageController,
-                  decoration: const InputDecoration(
-                    labelText: 'نسبة الربح (%)',
-                    border: OutlineInputBorder(),
-                  ),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -335,23 +343,24 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
                 final name = nameController.text.trim();
-                final price = double.tryParse(priceController.text.trim());
                 final payment =
                     double.tryParse(paymentController.text.trim());
                 final percentage = double.tryParse(percentageController.text.trim());
-                if (name.isEmpty || payment == null) return;
                 final desc = descController.text.trim();
-                _serviceController.addService(Service(
-                  customerId: widget.customer.id!,
-                  name: name,
-                  description: desc.isNotEmpty ? desc : null,
-                  price: price,
+                await _serviceController.addService(
+                  Service(
+                    customerId: widget.customer.id!,
+                    name: name,
+                    description: desc.isNotEmpty ? desc : null,
+                    percentage: percentage ?? 40,
+                    createdAt: DateTime.now(),
+                  ),
                   firstPayment: payment,
-                  percentage: percentage ?? 40,
-                  createdAt: DateTime.now(),
-                ));
+                );
+                if (!mounted) return;
                 Get.back();
               },
               child: const Text('حفظ'),
@@ -363,40 +372,45 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
   }
 
   Widget _buildEditForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: 'الاسم',
-            border: OutlineInputBorder(),
+    return Form(
+      key: _editFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'الاسم',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _addressController,
-          decoration: const InputDecoration(
-            labelText: 'العنوان (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _addressController,
+            decoration: const InputDecoration(
+              labelText: 'العنوان (اختياري)',
+              border: OutlineInputBorder(),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _notesController,
-          decoration: const InputDecoration(
-            labelText: 'ملاحظات (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _notesController,
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات (اختياري)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: () => _saveEdit(context),
-          icon: const Icon(Icons.save),
-          label: const Text('حفظ التعديلات'),
-        ),
-      ],
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _saveEdit(context),
+            icon: const Icon(Icons.save),
+            label: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -412,9 +426,9 @@ class _CustomerDetailViewState extends State<CustomerDetailView> {
   }
 
   Future<void> _saveEdit(BuildContext context) async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
+    if (!_editFormKey.currentState!.validate()) return;
 
+    final name = _nameController.text.trim();
     final address = _addressController.text.trim();
     final notes = _notesController.text.trim();
     final updated = _currentItem.copyWith(

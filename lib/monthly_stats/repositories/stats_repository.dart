@@ -26,12 +26,8 @@ class StatsRepository {
       'SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE created_at >= ? AND created_at < ?',
       [startDate, endDate],
     );
-    final firstPaymentsResult = await db.rawQuery(
-      'SELECT COALESCE(SUM(first_payment), 0) as total FROM services WHERE created_at >= ? AND created_at < ?',
-      [startDate, endDate],
-    );
     final costsResult = await db.rawQuery(
-      'SELECT COALESCE(SUM(COALESCE(quantity, 1) * COALESCE(price, 0)), 0) as total FROM service_costs WHERE created_at >= ? AND created_at < ?',
+      'SELECT COALESCE(SUM(COALESCE(quantity, 1) * COALESCE(price, 0)), 0) as total FROM service_costs WHERE seller_id IS NOT NULL AND created_at >= ? AND created_at < ?',
       [startDate, endDate],
     );
     final sellerPaymentsResult = await db.rawQuery(
@@ -45,12 +41,8 @@ class StatsRepository {
       'SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE created_at < ?',
       [endMonthForCumulative],
     );
-    final totalFirstPaymentsResult = await db.rawQuery(
-      'SELECT COALESCE(SUM(first_payment), 0) as total FROM services WHERE created_at < ?',
-      [endMonthForCumulative],
-    );
     final totalCostsResult = await db.rawQuery(
-      'SELECT COALESCE(SUM(COALESCE(quantity, 1) * COALESCE(price, 0)), 0) as total FROM service_costs WHERE created_at < ?',
+      'SELECT COALESCE(SUM(COALESCE(quantity, 1) * COALESCE(price, 0)), 0) as total FROM service_costs WHERE seller_id IS NOT NULL AND created_at < ?',
       [endMonthForCumulative],
     );
     final totalSellerPaymentsResult = await db.rawQuery(
@@ -62,10 +54,8 @@ class StatsRepository {
       [endMonthForCumulative],
     );
 
-    final monthlyPayments = (paymentsResult.first['total'] as num).toDouble() +
-        (firstPaymentsResult.first['total'] as num).toDouble();
-    final cumulativePayments = (totalPaymentsResult.first['total'] as num).toDouble() +
-        (totalFirstPaymentsResult.first['total'] as num).toDouble();
+    final monthlyPayments = (paymentsResult.first['total'] as num).toDouble();
+    final cumulativePayments = (totalPaymentsResult.first['total'] as num).toDouble();
 
     return MonthlyStats(
       year: year,

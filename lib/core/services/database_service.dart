@@ -13,9 +13,9 @@ class DatabaseService {
   static Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'samhori_accounts.db');
-    return await openDatabase(
+      return await openDatabase(
       path,
-      version: 15,
+      version: 17,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -50,6 +50,7 @@ class DatabaseService {
         price REAL,
         first_payment REAL NOT NULL,
         percentage REAL NOT NULL DEFAULT 40,
+        created_at TEXT NOT NULL,
         FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE
       )
     ''');
@@ -78,6 +79,7 @@ class DatabaseService {
         quantity INTEGER,
         price REAL,
         seller_id INTEGER,
+        created_at TEXT NOT NULL,
         FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE,
         FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE SET NULL,
         FOREIGN KEY (seller_id) REFERENCES sellers(id) ON DELETE SET NULL
@@ -271,6 +273,30 @@ class DatabaseService {
           created_at TEXT NOT NULL
         )
       ''');
+    }
+    if (oldVersion < 16) {
+      final servicesColumns = await db.rawQuery('PRAGMA table_info(services)');
+      final hasServicesCreatedAt =
+          servicesColumns.any((c) => c['name'] == 'created_at');
+      if (!hasServicesCreatedAt) {
+        await db.execute(
+          "ALTER TABLE services ADD COLUMN created_at TEXT NOT NULL DEFAULT '2025-01-01T00:00:00.000'",
+        );
+      }
+
+      final scColumns = await db.rawQuery('PRAGMA table_info(service_costs)');
+      final hasScCreatedAt =
+          scColumns.any((c) => c['name'] == 'created_at');
+      if (!hasScCreatedAt) {
+        await db.execute(
+          "ALTER TABLE service_costs ADD COLUMN created_at TEXT NOT NULL DEFAULT '2025-01-01T00:00:00.000'",
+        );
+      }
+    }
+    if (oldVersion < 17) {
+      await db.execute(
+        'ALTER TABLE payments ADD COLUMN is_first_payment INTEGER NOT NULL DEFAULT 0',
+      );
     }
   }
 }

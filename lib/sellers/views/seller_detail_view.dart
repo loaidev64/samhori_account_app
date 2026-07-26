@@ -20,6 +20,7 @@ class _SellerDetailViewState extends State<SellerDetailView> {
   late TextEditingController _nameController;
   late TextEditingController _addressController;
   late TextEditingController _notesController;
+  final _editFormKey = GlobalKey<FormState>();
 
   final ServiceCostRepository _costRepo = ServiceCostRepository();
   final SellerPaymentRepository _paymentRepo = SellerPaymentRepository();
@@ -172,40 +173,45 @@ class _SellerDetailViewState extends State<SellerDetailView> {
   }
 
   Widget _buildEditForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(
-            labelText: 'الاسم',
-            border: OutlineInputBorder(),
+    return Form(
+      key: _editFormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _nameController,
+            decoration: const InputDecoration(
+              labelText: 'الاسم',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'الرجاء إدخال الاسم' : null,
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _addressController,
-          decoration: const InputDecoration(
-            labelText: 'العنوان (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _addressController,
+            decoration: const InputDecoration(
+              labelText: 'العنوان (اختياري)',
+              border: OutlineInputBorder(),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _notesController,
-          decoration: const InputDecoration(
-            labelText: 'ملاحظات (اختياري)',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _notesController,
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات (اختياري)',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 3,
           ),
-          maxLines: 3,
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: () => _saveEdit(context),
-          icon: const Icon(Icons.save),
-          label: const Text('حفظ التعديلات'),
-        ),
-      ],
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => _saveEdit(context),
+            icon: const Icon(Icons.save),
+            label: const Text('حفظ التعديلات'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -221,9 +227,9 @@ class _SellerDetailViewState extends State<SellerDetailView> {
   }
 
   Future<void> _saveEdit(BuildContext context) async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
+    if (!_editFormKey.currentState!.validate()) return;
 
+    final name = _nameController.text.trim();
     final address = _addressController.text.trim();
     final notes = _notesController.text.trim();
     final updated = _currentItem.copyWith(
