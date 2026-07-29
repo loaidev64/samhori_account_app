@@ -14,7 +14,7 @@
 
 ## Architecture
 - **State:** GetX (4.7.3). All controllers eagerly instantiated via `Get.put()` in `main()` before `runApp()`. Bindings (`lib/*/bindings/`) are mostly empty pass-throughs.
-- **DB:** sqflite (`samhori_accounts.db`, version 15). `getDatabasesPath()` from sqflite for path. All DB access through repositories in `lib/*/repositories/`.
+- **DB:** sqflite (`samhori_accounts.db`, version 18). `getDatabasesPath()` from sqflite for path. All DB access through repositories in `lib/*/repositories/`.
 - **Pattern:** Clean architecture, feature-based under `lib/<feature>/` with `controllers/`, `models/`, `repositories/`, `views/`, `bindings/`.
 - **Targets:** android, ios, linux, macos, web, windows.
 

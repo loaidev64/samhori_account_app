@@ -15,7 +15,7 @@ class DatabaseService {
     final path = join(dbPath, 'samhori_accounts.db');
       return await openDatabase(
       path,
-      version: 17,
+      version: 18,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -67,6 +67,7 @@ class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         service_id INTEGER NOT NULL,
         amount REAL NOT NULL,
+        is_first_payment INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
       )
@@ -297,6 +298,16 @@ class DatabaseService {
       await db.execute(
         'ALTER TABLE payments ADD COLUMN is_first_payment INTEGER NOT NULL DEFAULT 0',
       );
+    }
+    if (oldVersion < 18) {
+      final paymentColumns = await db.rawQuery('PRAGMA table_info(payments)');
+      final hasIsFirstPayment =
+          paymentColumns.any((c) => c['name'] == 'is_first_payment');
+      if (!hasIsFirstPayment) {
+        await db.execute(
+          'ALTER TABLE payments ADD COLUMN is_first_payment INTEGER NOT NULL DEFAULT 0',
+        );
+      }
     }
   }
 }
